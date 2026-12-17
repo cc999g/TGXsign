@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 自适应图标背景色：与模块界面头部渐变同源的深暗蓝 -->
+    <color name="ic_launcher_bg">#0E1621</color>
+
+    <!-- 模块对 LSPosed 的描述在 META-INF/xposed/module.prop；此处只保留 manifest 用的资源 -->
+    <string name="app_name">TGX自动签到</string>
+</resources>

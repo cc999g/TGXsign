@@ -1,0 +1,21 @@
+# Build artifacts
+.gradle/
+build/
+app/build/
+app/.cxx/
+captures/
+local.properties
+
+# APK files stay out of git; release binaries live in releases/
+*.apk
+!releases/*.apk
+
+# Signing keystore and password notes must never be committed
+keystore/
+签名说明.md
+
+# IDE / temp
+.idea/
+*.iml
+.temp/
+*.log

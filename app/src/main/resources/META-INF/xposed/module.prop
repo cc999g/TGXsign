@@ -1,0 +1,9 @@
+id=yc999g.tgxcheck
+name=TGX自动签到
+version=1.2.2
+versionCode=15
+author=TeleAgent
+description=Telegram X 多账号定时自动签到：/sign 命令配置、定时发命令、按钮学习与按压、回复判定。TGAutoSign 的 TGX 移植版（GPLv3）。
+minApiVersion=100
+targetApiVersion=102
+staticScope=true

@@ -1,0 +1,103 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace "yc999g.tgxcheck"
+
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "yc999g.tgxcheck"
+        minSdk 26
+        targetSdk 34
+        versionCode 15
+        versionName "1.2.2"
+    }
+
+    // release 签名：自签名密钥库（固定证书才能覆盖升级；丢密钥库 = 只能卸载重装）
+    // 密钥库位置：TgxAutoSign/keystore/tgxcheck.jks（相对 app 模块目录的上一级）
+    // 密码与密钥一致，详见工作区《签名说明.md》；换机时连同 keystore 目录一起拷走
+    signingConfigs {
+        release {
+            storeFile file("../keystore/tgxcheck.jks")
+            storePassword "yc999gsign"
+            keyAlias "tgxcheck"
+            keyPassword "yc999gsign"
+            enableV1Signing true   // 兼容旧设备（minSdk 26 其实可关，留着无害）
+            enableV2Signing true
+        }
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources {
+            excludes += ['/META-INF/{AL2.0,LGPL2.1}']
+        }
+    }
+}
+
+dependencies {
+    // libxposed API 102（取自官方 aar 的 classes.jar，以本地 jar 引入，
+    // 避免其 aar 元数据 minCompileSdk=37 对较低 compileSdk 的构建限制）。
+    // 与 TGAutoSign 使用的 API 版本一致。
+    compileOnly files('libs/libxposed-api-102.jar')
+}
+
+// ==================== 版本号一致性校验 ====================
+// 版本身份分散在三处：本文件 defaultConfig、module.prop（LSPosed 显示）、
+// SignEngine.MODULE_VERSION（应用内说明页/自诊断）。三者不一致会导致
+// 用户看到"已更新"但 LSPosed 仍显示旧版本之类的困惑，故构建前强制校验。
+def modulePropFile = file('src/main/resources/META-INF/xposed/module.prop')
+def engineFile = file('src/main/java/yc999g/tgxcheck/SignEngine.java')
+
+tasks.register('verifyModuleVersion') {
+    description = '校验 build.gradle / module.prop / SignEngine.MODULE_VERSION 三处版本号一致'
+    group = 'verification'
+    inputs.files(modulePropFile, engineFile, file('build.gradle'))
+    doLast {
+        def name = android.defaultConfig.versionName
+        def code = android.defaultConfig.versionCode
+
+        def prop = [:]
+        modulePropFile.eachLine('UTF-8') { line ->
+            def i = line.indexOf('=')
+            if (i > 0) prop[line.substring(0, i).trim()] = line.substring(i + 1).trim()
+        }
+
+        def src = engineFile.getText('UTF-8')
+        def mName = src =~ /MODULE_VERSION\s*=\s*"([^"]+)"/
+        def mCode = src =~ /MODULE_VERSION_CODE\s*=\s*(\d+)/
+        def engineName = mName.find() ? mName.group(1) : null
+        def engineCode = mCode.find() ? Integer.parseInt(mCode.group(1)) : null
+
+        def problems = []
+        if (prop['version'] != name) problems << "module.prop version=${prop['version']} 与 build.gradle versionName=${name} 不一致"
+        if (prop['versionCode'] != String.valueOf(code)) problems << "module.prop versionCode=${prop['versionCode']} 与 build.gradle versionCode=${code} 不一致"
+        if (engineName != name) problems << "SignEngine.MODULE_VERSION=${engineName} 与 build.gradle versionName=${name} 不一致"
+        if (engineCode != code) problems << "SignEngine.MODULE_VERSION_CODE=${engineCode} 与 build.gradle versionCode=${code} 不一致"
+
+        if (!problems.isEmpty()) {
+            throw new GradleException('版本号不一致：\n  - ' + problems.join('\n  - '))
+        }
+        logger.lifecycle("[verifyModuleVersion] OK: ${name} (${code}) 三处一致")
+    }
+}
+
+tasks.named('preBuild') {
+    dependsOn 'verifyModuleVersion'
+}
